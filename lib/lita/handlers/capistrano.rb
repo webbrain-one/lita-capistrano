@@ -26,10 +26,10 @@ module Lita
         requested_app = response.args[1]
         if requested_app.nil?
           apps = config.deploy_tree.keys.join("\n")
-          response.reply_privately("Available apps:\n#{apps}")
+          response.reply_privately("#{T("available_apps")}\n#{apps}")
         else
           app_tree = get_app_tree(config.deploy_tree[requested_app.to_sym])
-          response.reply_privately("Available tree for #{requested_app}: \n #{app_tree}")
+          response.reply_privately("#{T("available_tree_for", app: requested_app)}\n #{app_tree}")
         end
       end
 
@@ -37,10 +37,10 @@ module Lita
         requested_app = response.args[2]
         if requested_app.nil?
           apps_auth_tree = get_apps_auth_groups(config.deploy_tree)
-          response.reply_privately("Auth groups for apps:\n#{apps_auth_tree}")
+          response.reply_privately("#{T("auth_groups_for_apps")}\n#{apps_auth_tree}")
         else
           app_tree = get_app_auth_group(config.deploy_tree[requested_app.to_sym])
-          response.reply_privately("Auth group needed to deploy #{requested_app}: \n #{app_tree}")
+          response.reply_privately("#{T("auth_group_needed_to_deploy", app: requested_app)}\n #{app_tree}")
         end
       end
 
@@ -55,14 +55,14 @@ module Lita
         # Do not deploy if not in the right channel, only if channel is
         # set in config.
         if !allowed_channel.nil? && !allowed_room?(room_id, allowed_channel)
-          return response.reply("Deploy da app #{app} #{area} permitido somente no canal ##{allowed_channel}")
+          return response.reply(T("deploy_allowed_only_in_channel", app: app, area: area, channel: allowed_channel))
         end
 
         unless area_exists?(app, area)
-          return response.reply("A área informada é inválida.")
+          return response.reply(T("invalid_area"))
         end
         unless env_exists?(app, area, env)
-          return response.reply("O ambiente informado é inválido.")
+          return response.reply(T("invalid_env"))
         end
 
         # Pre deploy check, if no deploy in progress, deploy-tracker will
@@ -124,11 +124,11 @@ module Lita
         target = response.message.source.room_object
 
         # Default initial message
-        initial_message = "#{responsible_user}: Deploy da tag #{tag} iniciado no ambiente #{env}."
+        initial_message = T("deploy_started", user: responsible_user, tag: tag, env: env)
 
         if (tag == "rollback")
           # Change the initial message in case of rollback
-          initial_message = "#{responsible_user}: Rollback iniciado no ambiente #{env}."
+          initial_message = T("rollback_started", user: responsible_user, env: env)
         end
 
         # Deploy/Rollback start
@@ -166,7 +166,7 @@ module Lita
                         start_time: start_time,
                         finish_time: finish_time,
                         status: 'success')
-        msg_components = {title: "Finalizado com sucesso!",
+        msg_components = {title: T("deploy_finished_success"),
                           color: "good",
                           text: ""}
       elsif output[:data].lines.last.include? "status code 32768"
@@ -179,7 +179,7 @@ module Lita
                         start_time: start_time,
                         finish_time: finish_time,
                         status: 'invalid tag')
-          msg_components = {title: "A tag informada não existe.",
+          msg_components = {title: T("invalid_tag"),
                             color: "warning",
                             text: ""}
         else
@@ -192,7 +192,7 @@ module Lita
                         start_time: start_time,
                         finish_time: finish_time,
                         status: 'error')
-          msg_components = {title: "Error!",
+          msg_components = {title: T("deploy_error"),
                             color: "danger",
                             text: output[:data]}
         end
@@ -208,9 +208,9 @@ module Lita
                             tag)
 
         # Default message for other adapters
-        message = "Deploy - #{msg_components[:title]}. #{msg_components[:text]}"
+        message = "#{T("deploy")} - #{msg_components[:title]}. #{msg_components[:text]}"
         if (tag == "rollback")
-          message = "Rollback - #{msg_components[:title]}. #{msg_components[:text]}"
+          message = "#{T("rollback")} - #{msg_components[:title]}. #{msg_components[:text]}"
         end
 
         case robot.config.robot.adapter
@@ -245,13 +245,13 @@ module Lita
           %r{^deploy\s+list},
           :deploy_list,
           command: false,
-          help: { "deploy list [APP] " => "List available apps for deploy"}
+          help: { "deploy list [APP] " => T("help_deploy_list")}
         )
         self.class.route(
           %r{^deploy\s+auth\s+list},
           :deploy_auth_list,
           command: false,
-          help: { "deploy auth list [APP] " => "List required auth groups to deploy"}
+          help: { "deploy auth list [APP] " => T("help_deploy_auth_list")}
         )
       end
 
@@ -263,7 +263,7 @@ module Lita
               :deploy_request,
               command: true,
               restrict_to: [:admins, value[:auth_group].to_sym],
-              help: { "deploy #{app} #{area} ENV TAG " => "Executa deploy da app #{app} na area #{area}"}
+              help: { "deploy #{app} #{area} ENV TAG " => T("help_deploy_exec", app: app, area: area)}
             )
 
           end
@@ -303,27 +303,27 @@ module Lita
       def gen_deploy_msg (title, color, body, user, app, area, env, tag)
         msg = Adapters::Slack::Attachment.new(
           body,
-          title: "Deploy - #{title}",
+          title: "#{T("deploy")} - #{title}",
           color: "#{color}",
           pretext: "@#{user}:",
           fields: [
             {
-              title: "App",
+              title: T("app"),
               value: app,
               short: true
             },
             {
-              title: "Área",
+              title: T("area"),
               value: area,
               short: true
             },
             {
-              title: "Ambiente",
+              title: T("env"),
               value: env,
               short: true
             },
             {
-              title: "tag",
+              title: T("tag"),
               value: tag,
               short: true
             },
@@ -346,7 +346,7 @@ module Lita
       def set_deploy_reminder(target_user, app, area, env, tag, time)
         slack = Slack::API.new(token: config.slack_api_token)
         target = Lita::User.find_by_mention_name(target_user).id
-        todo_action = "Fazer deploy da app #{app} #{env} tag:#{tag}"
+        todo_action = T("deploy_reminder", app: app, env: env, tag: tag)
         slack.reminders_add(text: todo_action, time: time, user: target)
       end
 
